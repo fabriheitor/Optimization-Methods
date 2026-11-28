@@ -1,7 +1,7 @@
 #define MAX_OBJ 500
 #define MAX_MOC 50
 
-const int PESO_CAP = 10;
+const int PESO_CAP = 100;
 const int PESO_DUP = 100;
 
 typedef struct tSolucao{
@@ -22,6 +22,14 @@ int vet_val_obj[MAX_OBJ];
 int vet_pes_obj[MAX_OBJ];
 int vet_cap_moc[MAX_MOC];
 int vet_ind_obj_ord[MAX_OBJ];
+
+
+void grasp(int lrc, float tem_max, Solucao& s,
+           float& tem_exe, float& tem_mel, int& qtd_sol);
+
+void simann(float alfa, int sa_max, float temp_ini, 
+            float temp_fin, float tem_max, Solucao& s,
+            float& tem_exe, float& tem_mel, int& qtd_sol);
 
 void heu_bl_rand(Solucao& s, const int iter);
 void heu_bl_mm(Solucao& s);

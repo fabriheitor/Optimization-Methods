@@ -3,16 +3,20 @@
 #include <string.h>
 #include <memory.h>
 #include <time.h>
+#include <math.h>
+#include <limits.h>
 
 #include "pmm.h"
 
 #define MAX(X,Y) ((X > Y) ? X : Y)
 
+//#define DBG
+
 int main()
 {
-    srand(time(NULL));
+    //srand(time(NULL));
     char arq[50];
-    strcpy(arq, "pmm3.txt");
+    strcpy(arq, "..//pmm3.txt");
     ler_dados(arq);
     //strcpy(arq, "");
     //testar_dados(arq);
@@ -21,6 +25,21 @@ int main()
     //for (int j = 0; j < num_obj; j++)
     //    printf("%d  ", vet_ind_obj_ord[j]);
 
+    Solucao sol;
+    heu_con_ale(sol);
+    calcular_FO(sol);
+    printf("\n\nOR: %d\n", sol.fo);
+    float tem_exe, tem_mel;
+    int qtd_sol;
+    
+    simann(0.975, 3 * num_obj * num_moc, 1000, 0.01, 10,
+           sol, tem_exe, tem_mel, qtd_sol);
+    printf("FO: %d\tTE: %.2f\tTM: %.2f\tQS: %d\n", sol.fo, tem_exe, tem_mel, qtd_sol);
+
+    grasp(10, 10, sol, tem_exe, tem_mel, qtd_sol);
+    printf("FO: %d\tTE: %.2f\tTM: %.2f\tQS: %d\n", sol.fo, tem_exe, tem_mel, qtd_sol);
+
+    /*
     Solucao sra, smm, spm, spmnd;
     heu_con_ale(sra);
     calcular_FO(sra);
@@ -121,6 +140,95 @@ int main()
 
     return 0;
 }
+
+
+void grasp(int lrc, float tem_max, Solucao& s,
+           float& tem_exe, float& tem_mel, int& qtd_sol)
+{
+    clock_t h;
+    Solucao s_atu;
+    tem_exe = 0.0;
+    tem_mel = 0.0;
+    qtd_sol = 0;
+    s.fo = -INT_MAX;
+    h = clock();
+    while (tem_exe < tem_max)
+    {
+        heu_con_ale_gul(s_atu, lrc);
+        calcular_FO(s_atu);
+        int opcao = rand() % 3;
+        if (opcao == 0)
+            heu_bl_mm(s_atu);
+        else if (opcao == 1)
+            heu_bl_pm(s_atu);
+        else
+            heu_bl_rand(s_atu, num_obj * num_moc);
+        qtd_sol++;
+        if (s_atu.fo > s.fo)
+        {
+            memcpy(&s, &s_atu, sizeof(Solucao));
+            tem_mel = ((double)(clock() - h)) / CLOCKS_PER_SEC;
+            #ifdef DBG
+            printf("FO: %d\n", s.fo);
+            #endif
+        }
+        tem_exe = ((double)(clock() - h)) / CLOCKS_PER_SEC;
+    }
+}
+
+void simann(float alfa, int sa_max, float temp_ini, 
+            float temp_fin, float tem_max, Solucao& s,
+            float& tem_exe, float& tem_mel, int& qtd_sol)
+{
+    clock_t h;
+    Solucao s_atu, s_viz;
+    memcpy(&s_atu, &s, sizeof(Solucao));
+    
+    tem_exe = 0.0;
+    tem_mel = 0.0;
+    qtd_sol = 0;
+    h = clock();
+    for (;;)
+    {
+        double temp = temp_ini;
+        while (temp > temp_fin)
+        {
+            for (int i = 0; i < sa_max; i++)
+            {
+                memcpy(&s_viz, &s_atu, sizeof(Solucao));
+                gerar_vizinha(s_viz);
+                calcular_FO(s_viz);
+                qtd_sol++;
+                double delta = s_atu.fo - s_viz.fo;
+                if (delta < 0)
+                {
+                    memcpy(&s_atu, &s_viz, sizeof(Solucao));
+                    if (s_viz.fo > s.fo)
+                    {
+                        memcpy(&s, &s_viz, sizeof(Solucao));
+                        tem_mel = ((double)(clock() - h)) / CLOCKS_PER_SEC;
+                        #ifdef DBG
+                        printf("FO: %d\n", s.fo);
+                        #endif
+                    }
+                }
+                else
+                {
+                    double x = rand() % 1001;
+                    x /= 1000.0;
+                    if (x < exp(-delta / temp))    
+                        memcpy(&s_atu, &s_viz, sizeof(Solucao));
+                }
+            }
+            temp *= alfa;
+            tem_exe = ((double)(clock() - h)) / CLOCKS_PER_SEC;
+            if (tem_exe >= tem_max)
+               goto FIM; 
+        }
+    }
+    FIM : ;
+}
+
 
 
 void heu_bl_rand(Solucao& s, const int iter)
